@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<faces-config xmlns="http://java.sun.com/xml/ns/javaee"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://java.sun.com/xml/ns/javaee 
+                                  http://java.sun.com/xml/ns/javaee/web-facesconfig_2_0.xsd"
+              version="2.0"
+              metadata-complete="false">
+
+    <!-- ✅ Managed Bean: User -->
+    <managed-bean>
+        <managed-bean-name>user</managed-bean-name>
+        <managed-bean-class>com.infinite.jsf.admin.model.User</managed-bean-class>
+        <managed-bean-scope>session</managed-bean-scope>
+    </managed-bean>
+
+    <!-- ✅ Managed Bean: Admin Controller -->
+    <managed-bean>
+        <managed-bean-name>adminController</managed-bean-name>
+        <managed-bean-class>com.infinite.jsf.admin.controller.Controller</managed-bean-class>
+        <managed-bean-scope>session</managed-bean-scope>
+
+        <!-- ✅ Inject user bean into controller -->
+        <managed-property>
+            <property-name>user</property-name>
+            <property-class>com.infinite.jsf.admin.model.User</property-class>
+            <value>#{user}</value>
+        </managed-property>
+    </managed-bean>
+
+</faces-config>
