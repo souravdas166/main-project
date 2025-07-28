@@ -1,3 +1,10 @@
+<!--
+  Copyright © 2025 Infinite Computer Solution. All rights reserved.
+
+  @Author: Sourav Kumar Das
+
+  Description: JSF Admin Profile Page displaying logged-in admin details.
+-->
 <%@ page contentType="text/html; charset=UTF-8"%>
 <%@ taglib prefix="f" uri="http://java.sun.com/jsf/core"%>
 <%@ taglib prefix="h" uri="http://java.sun.com/jsf/html"%>
@@ -14,7 +21,7 @@
 
 	<f:view>
 		<!-- 🌐 Navigation -->
-		<jsp:include page="/navbar/NavAdmin.jsp" />
+		<jsp:include page="./home/navbar/NavAdmin.jsp" />
 
 		<div class="container">
 			<!-- 👋 Greeting -->
@@ -54,10 +61,7 @@
 					<h:commandButton value="Logout" action="#{adminController.logout}"
 						styleClass="button-red" />
 				</h:form>
-				<h:form>
-					<h:commandButton value="Reset Password"
-						action="#{authBean.resetPassword}" styleClass="button-yellow" />
-				</h:form>
+				
 			</div>
 		</div>
 

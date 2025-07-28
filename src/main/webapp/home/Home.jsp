@@ -1,4 +1,3 @@
-
 <%@ page contentType="text/html" pageEncoding="UTF-8" %>
 <%@ taglib prefix="f" uri="http://java.sun.com/jsf/core" %>
 <%@ taglib prefix="h" uri="http://java.sun.com/jsf/html" %>
@@ -15,7 +14,7 @@
 <f:view>
 
     <!-- INCLUDE NAVBAR -->
-    <jsp:include page="/navbar/Navbar.jsp" />
+    <jsp:include page="./navbar/Navbar.jsp" />
 
     <!-- FULLSCREEN VIDEO SECTION -->
     <section id="home" class="fullscreen-video-container">

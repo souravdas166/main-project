@@ -1,3 +1,10 @@
+<!--
+  Copyright © 2025 Infinite Computer Solution. All rights reserved.
+
+  @Author: Harsh Kumar
+
+  Description: JSF Admin Dashboard Page using Tailwind CSS for styling and administrative controls.
+-->
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ taglib prefix="f" uri="http://java.sun.com/jsf/core" %>
 <%@ taglib prefix="h" uri="http://java.sun.com/jsf/html" %>
@@ -13,7 +20,7 @@
 <f:view>
  
     <!-- 🌐 Navigation -->
-    <jsp:include page="/navbar/NavAdmin.jsp" />
+    <jsp:include page="./home/navbar/NavAdmin.jsp" />
  
     <!-- 👋 Welcome -->
     <div class="max-w-5xl mx-auto px-4 pt-6 pb-2">

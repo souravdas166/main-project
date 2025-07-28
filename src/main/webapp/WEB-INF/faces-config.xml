@@ -16,7 +16,7 @@
     <!-- ✅ Managed Bean: Admin Controller -->
     <managed-bean>
         <managed-bean-name>adminController</managed-bean-name>
-        <managed-bean-class>com.infinite.jsf.admin.controller.Controller</managed-bean-class>
+        <managed-bean-class>com.infinite.jsf.admin.controller.AdminController</managed-bean-class>
         <managed-bean-scope>session</managed-bean-scope>
 
         <!-- ✅ Inject user bean into controller -->

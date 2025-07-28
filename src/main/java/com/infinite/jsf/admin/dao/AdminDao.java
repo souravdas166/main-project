@@ -9,7 +9,7 @@ import com.infinite.jsf.admin.model.User;
 public interface AdminDao {
 	boolean signUp(User user, String otpInput);
 	boolean saveEmailOtp(Otp otp);
-	User login(String usernameOrEmail, String password);
+	public User login(String usernameOrEmail, String password);
 	boolean logout(int userId);
 	User findByUsername(String username);
 	User findByEmail(String email);
