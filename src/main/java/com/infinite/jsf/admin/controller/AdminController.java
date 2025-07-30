@@ -1,3 +1,17 @@
+/*
+ * -----------------------------------------------------------------------------
+ * Copyright © 2025 Infinite Computer Solution. All rights reserved.
+ * -----------------------------------------------------------------------------
+ * 
+ * @Author  : Sourav Kumar Das
+ * @Purpose : This class handles UI-layer interactions and business coordination 
+ *            for user-related workflows including registration, OTP verification, 
+ *            login, logout, and password reset. It communicates with the 
+ *            AdminService layer to invoke validations. It also manages view state, error messages, 
+ *            and navigation flows for the JSF frontend.
+ * 
+ * -----------------------------------------------------------------------------
+ */
 package com.infinite.jsf.admin.controller;
 
 import java.util.Map;
@@ -12,7 +26,8 @@ import com.infinite.jsf.admin.model.User;
 import com.infinite.jsf.admin.service.AdminService;
 
 public class AdminController {
-
+	
+	//Logger Instance for Controller
 	private static final Logger logger = Logger.getLogger(AdminController.class);
 
 	private User user;
@@ -88,7 +103,12 @@ public class AdminController {
 	public void setOtp(String otp) {
 		this.otp = otp;
 	}
-
+	
+	/**
+	 *  Handles the resend OTP operation during user signup.
+	 *
+	 * @return String
+	 */
 	public String resendOtp() {
 		User sessionUser = (User) FacesContext.getCurrentInstance()
 				.getExternalContext().getSessionMap().get("tempUser");
@@ -115,7 +135,7 @@ public class AdminController {
 
 		if (Resend_Otp.isEmpty()) {
 			FacesContext.getCurrentInstance().addMessage(null,
-					new FacesMessage(FacesMessage.SEVERITY_INFO, "OTP resent successfully.", null));
+					new FacesMessage(FacesMessage.SEVERITY_INFO, "OTP resend successfully.", null));
 			otpSent = true; // ✅ Ensure state is preserved
 		} else {
 			Resend_Otp.forEach((k, v) -> FacesContext.getCurrentInstance()
@@ -125,7 +145,11 @@ public class AdminController {
 		return null;
 	}
 
-
+	/**
+	 * Sends an OTP to the user's email after validating input during signup.
+	 *
+	 * @return String outcome of the operation
+	 */
 	public String sendOtpToEmail() {
 
 		tempPassword = user.getPassword();
@@ -172,7 +196,11 @@ public class AdminController {
 
 
 
-	// ✅ Step 2: Verify OTP and register user
+	/**
+	 * Verifies OTP and registers the user during signup.
+	 *
+	 * @return String navigation outcome based on registration success
+	 */
 	public String verifyOtpAndSignUp() {
 		user.setPassword(tempPassword);
 
@@ -212,7 +240,12 @@ public class AdminController {
 		return null;
 	}
 
-	// ✅ Step 3: Login Functionality
+	/**
+	 * Handles user login using username/email and password.
+	 * Validates credentials and redirects to dashboard on success.
+	 *
+	 * @return String 
+	 */
 	public String login() {
 		logger.info("Login attempt for username/email: " + user.getUsername());
 
@@ -252,7 +285,12 @@ public class AdminController {
 		logger.warn("Login failed for input: " + user.getUsername());
 		return null;
 	}
-
+	
+	/**
+	 * Handles user logout by clearing session and user data.
+	 *
+	 * @return String navigation outcome based on logout result
+	 */
 	public String logout() {
 		// Getting User stored from session 
 		User loggedInUser = (User) FacesContext.getCurrentInstance().getExternalContext().getSessionMap().get("loggedInUser");
@@ -288,7 +326,11 @@ public class AdminController {
 		}
 	}
 
-	// Send OTP for Forgot Password
+	/**
+	 * Sends OTP to user for forgot password flow after validating input.
+	 *
+	 * @return String navigation outcome or null if OTP sending fails
+	 */
 	public String sendOtpForForgotPassword() {
 		String input = usernameOrEmail != null ? usernameOrEmail.trim() : null;
 
@@ -327,45 +369,11 @@ public class AdminController {
 		return null;
 	}
 
-	public String sendOtpForForgot() {
-		String input = usernameOrEmail != null ? usernameOrEmail.trim() : null;
-
-		if (input == null || input.isEmpty()) {
-			FacesContext.getCurrentInstance().addMessage("usernameOrEmail",
-					new FacesMessage(FacesMessage.SEVERITY_WARN, "Please enter your email or username.", null));
-			return null;
-		}
-
-		logger.info("Handling Forgot Password OTP for: " + input);
-
-		Map<String, String> errors = service.sendForgotPasswordOtp(input);
-
-		// OTP block logic (e.g., too many resends)
-		if (errors.containsKey("otp_block")) {
-			otpResendBlocked = true;
-			FacesContext.getCurrentInstance().addMessage(null,
-					new FacesMessage(FacesMessage.SEVERITY_WARN, errors.get("otp_block"), null));
-			return null;
-		}
-
-		otpResendBlocked = false;
-		if (errors.isEmpty()) {
-			otpSent = true;
-			FacesContext.getCurrentInstance().addMessage(null,
-					new FacesMessage(FacesMessage.SEVERITY_INFO, "OTP has been sent to your email.", null));
-			logger.info("OTP successfully sent to: " + input);
-		} else {
-			logger.warn("Validation error(s) during Forgot Password OTP: " + errors);
-			for (Map.Entry<String, String> entry : errors.entrySet()) {
-				FacesContext.getCurrentInstance().addMessage(entry.getKey(),
-						new FacesMessage(FacesMessage.SEVERITY_ERROR, entry.getValue(), null));
-			}
-		}
-
-		return null;
-	}
-
-
+	/**
+	 * Verifies the OTP entered by the user during forgot password flow.
+	 *
+	 * @return String navigation outcome to reset page if OTP is valid, else null
+	 */
 	public String verifyOtpForForgotPassword() {
 		if (usernameOrEmail == null || usernameOrEmail.trim().isEmpty()) {
 			FacesContext.getCurrentInstance().addMessage(null,
@@ -392,7 +400,12 @@ public class AdminController {
 			return null;
 		}
 	}
-
+	
+	/**
+	 * Handles password reset after successful OTP verification during forgot password flow.
+	 *
+	 * @return String navigation outcome to login page on success, else null
+	 */
 	public String resetPasswordAfterOtp() {
 		String input = usernameOrEmail != null ? usernameOrEmail.trim() : null;
 		logger.info("Attempting password reset for: " + input);

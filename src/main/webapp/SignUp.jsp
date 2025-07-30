@@ -59,8 +59,7 @@
 						styleClass="block text-sm font-medium text-gray-700" />
 					<h:inputText id="firstName"
 						value="#{adminController.user.firstName}"
-						disabled="#{adminController.otpSent}" required="true"
-						requiredMessage="First Name is required"
+						disabled="#{adminController.otpSent}" 
 						styleClass="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" />
 					<h:message for="firstName" styleClass="text-red-500 text-sm mt-1" />
 				</div>
@@ -70,8 +69,7 @@
 					<h:outputLabel for="lastName" value="Last Name:"
 						styleClass="block text-sm font-medium text-gray-700" />
 					<h:inputText id="lastName" value="#{adminController.user.lastName}"
-						disabled="#{adminController.otpSent}" required="true"
-						requiredMessage="Last Name is required"
+						disabled="#{adminController.otpSent}" 
 						styleClass="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" />
 					<h:message for="lastName" styleClass="text-red-500 text-sm mt-1" />
 				</div>
@@ -81,8 +79,7 @@
 					<h:outputLabel for="username" value="Username:"
 						styleClass="block text-sm font-medium text-gray-700" />
 					<h:inputText id="username" value="#{adminController.user.username}"
-						disabled="#{adminController.otpSent}" required="true"
-						requiredMessage="Username is required"
+						disabled="#{adminController.otpSent}" 
 						styleClass="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" />
 					<h:message for="username" styleClass="text-red-500 text-sm mt-1" />
 				</div>
@@ -91,10 +88,9 @@
 				<div>
 					<h:outputLabel for="password" value="Password:"
 						styleClass="block text-sm font-medium text-gray-700" />
-					<h:inputSecret id="password" required="true"
+					<h:inputSecret id="password" 
 						value="#{adminController.user.password}"
 						disabled="#{adminController.otpSent}"
-						requiredMessage="Password is required"
 						styleClass="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" />
 					<h:message for="password" styleClass="text-red-500 text-sm mt-1" />
 				</div>
@@ -104,8 +100,7 @@
 					<h:outputLabel for="email" value="Email:"
 						styleClass="block text-sm font-medium text-gray-700" />
 					<h:inputText id="email" value="#{adminController.user.email}"
-						disabled="#{adminController.otpSent}" required="true"
-						requiredMessage="Email is required"
+						disabled="#{adminController.otpSent}" 
 						styleClass="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" />
 					<h:message for="email" styleClass="text-red-500 text-sm mt-1" />
 				</div>

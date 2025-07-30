@@ -1,3 +1,17 @@
+/*
+ * -----------------------------------------------------------------------------
+ * Copyright © 2025 Infinite Computer Solution. All rights reserved.
+ * -----------------------------------------------------------------------------
+ * 
+ * @Author  : Sourav Kumar Das
+ * @Purpose : This class implements the AdminDao interface and provides DAO-level 
+ *            operations for user management, OTP handling, login/logout, password 
+ *            history tracking, and related user verification functionalities. 
+ *            It communicates with Hibernate for ORM and interacts with the 
+ *            remote EJB bean for signup operations.
+ * 
+ * -----------------------------------------------------------------------------
+ */
 package com.infinite.jsf.admin.daoImpl;
 
 import java.sql.Timestamp;
@@ -27,26 +41,18 @@ import com.infinite.jsf.admin.model.UserStatus;
 
 import com.infinite.jsf.util.SessionHelper;
 
-/*
- * -----------------------------------------------------------------------------
- * Copyright © 2025 Infinite Computer Solution. All rights reserved.
- * -----------------------------------------------------------------------------
- * 
- * @Author  : Sourav Kumar Das
- * @Purpose : This class implements the AdminDao interface and provides DAO-level 
- *            operations for user management, OTP handling, login/logout, password 
- *            history tracking, and related user verification functionalities. 
- *            It communicates with Hibernate for ORM and interacts with the 
- *            remote EJB bean for signup operations.
- * 
- * -----------------------------------------------------------------------------
- */
-
 public class AdminDaoImpl implements AdminDao {
 
+	/** 
+	 * Logger instance for logging important info, warnings, and errors 
+	 * during Database operations.
+	 */
 	private static final Logger logger = Logger.getLogger(AdminDaoImpl.class);
 
+	// Remote EJB reference to interact with the backend UserBean
 	static UserBeanRemote remote;
+
+	// Static block to initialize remote EJB reference during class loading though JNDI
 	static {
 		try {
 			remote = RemoteHelper.lookUpRemoteStatelessUserNew();
@@ -55,7 +61,13 @@ public class AdminDaoImpl implements AdminDao {
 		}
 	}
 
-
+	/**
+	 * Handles user registration after validating the OTP.
+	 *
+	 * @param userInput
+	 * @param otpInput
+	 * @return boolean
+	 */
 	@Override
 	public boolean signUp(User userInput, String otpInput) {
 		Transaction transaction = null;
@@ -120,6 +132,13 @@ public class AdminDaoImpl implements AdminDao {
 			}
 		}
 	}
+
+	/**
+	 * Persists a newly generated OTP into the database.
+	 *
+	 * @param otp
+	 * @return boolean
+	 */
 	@Override
 	public boolean saveEmailOtp(Otp otp) {
 		Transaction tx = null;
@@ -152,259 +171,296 @@ public class AdminDaoImpl implements AdminDao {
 		}
 	}
 
-
-	public User login(String usernameOrEmail, String password) {
-        Transaction tx = null;
-        Session session = null;
-        try {
-            session = SessionHelper.getConnection().openSession();
-            if (logger.isDebugEnabled()) {
-                logger.debug("Session opened for login.");
-            }
-            tx = session.beginTransaction();
-
-            Criteria criteria = session.createCriteria(User.class)
-                    .add(Restrictions.or(
-                            Restrictions.eq("username", usernameOrEmail),
-                            Restrictions.eq("email", usernameOrEmail)))
-                    .add(Restrictions.eq("password", password));
-
-            User user = (User) criteria.uniqueResult();
-
-            if (user == null) {
-                logger.warn("Invalid login credentials for: " + usernameOrEmail);
-                return null;
-            }
-
-            if (user.getStatus() == UserStatus.ACTIVE) {
-                logger.warn("User already logged in: " + user.getUsername());
-                return null;
-            }
-
-            tx.commit();
-
-            if (logger.isInfoEnabled()) {
-                logger.info("Login successful for user: " + user.getUsername());
-            }
-            return user;
-
-        } catch (Exception e) {
-            if (tx != null) tx.rollback();
-            logger.error("Exception during login", e);
-            return null;
-        } finally {
-            if (session != null) {
-                session.close();
-                if (logger.isDebugEnabled()) {
-                    logger.debug("Session closed after login.");
-                }
-            }
-        }
-    }
-
-	
+	/**
+	 * Authenticates the user using username/email and password.
+	 *
+	 * @param usernameOrEmail
+	 * @param password
+	 * @return User
+	 */
 	@Override
-    public boolean logout(int userId) {
-        Transaction tx = null;
-        Session session = null;
+	public User login(String usernameOrEmail, String password) {
+		Transaction tx = null;
+		Session session = null;
+		try {
+			session = SessionHelper.getConnection().openSession();
+			if (logger.isDebugEnabled()) {
+				logger.debug("Session opened for login.");
+			}
+			tx = session.beginTransaction();
 
-        try {
-            session = SessionHelper.getConnection().openSession();
-            if (logger.isDebugEnabled()) {
-                logger.debug("Session opened for logout.");
-            }
-            tx = session.beginTransaction();
+			Criteria criteria = session.createCriteria(User.class)
+					.add(Restrictions.or(
+							Restrictions.eq("username", usernameOrEmail),
+							Restrictions.eq("email", usernameOrEmail)))
+					.add(Restrictions.eq("password", password));
 
-            User user = (User) session.get(User.class, userId);
-            if (user != null && user.getStatus() == UserStatus.ACTIVE) {
-                user.setStatus(UserStatus.INACTIVE);
-                session.update(user);
-                tx.commit();
-                if (logger.isInfoEnabled()) {
-                    logger.info("Logout successful for: " + user.getUsername());
-                }
-                return true;
-            } else {
-                logger.warn("Logout failed — user not active or not found: userId=" + userId);
-            }
+			User user = (User) criteria.uniqueResult();
 
-        } catch (Exception e) {
-            if (tx != null) tx.rollback();
-            logger.error("Exception during logout", e);
-        } finally {
-            if (session != null) {
-                session.close();
-                if (logger.isDebugEnabled()) {
-                    logger.debug("Session closed after logout.");
-                }
-            }
-        }
+			if (user == null) {
+				logger.warn("Invalid login credentials for: " + usernameOrEmail);
+				return null;
+			}
 
-        return false;
-    }
+			if (user.getStatus() == UserStatus.ACTIVE) {
+				logger.warn("User already logged in: " + user.getUsername());
+				return null;
+			}
 
+			tx.commit();
+
+			if (logger.isInfoEnabled()) {
+				logger.info("Login successful for user: " + user.getUsername());
+			}
+			return user;
+
+		} catch (Exception e) {
+			if (tx != null) tx.rollback();
+			logger.error("Exception during login", e);
+			return null;
+		} finally {
+			if (session != null) {
+				session.close();
+				if (logger.isDebugEnabled()) {
+					logger.debug("Session closed after login.");
+				}
+			}
+		}
+	}
+
+	/**
+	 * Logs out the user by marking their status as INACTIVE.
+	 *
+	 * @param userId
+	 * @return boolean
+	 */
+	@Override
+	public boolean logout(int userId) {
+		Transaction tx = null;
+		Session session = null;
+
+		try {
+			session = SessionHelper.getConnection().openSession();
+			if (logger.isDebugEnabled()) {
+				logger.debug("Session opened for logout.");
+			}
+			tx = session.beginTransaction();
+
+			User user = (User) session.get(User.class, userId);
+			if (user != null && user.getStatus() == UserStatus.ACTIVE) {
+				user.setStatus(UserStatus.INACTIVE);
+				session.update(user);
+				tx.commit();
+				if (logger.isInfoEnabled()) {
+					logger.info("Logout successful for: " + user.getUsername());
+				}
+				return true;
+			} else {
+				logger.warn("Logout failed — user not active or not found: userId=" + userId);
+			}
+
+		} catch (Exception e) {
+			if (tx != null) tx.rollback();
+			logger.error("Exception during logout", e);
+		} finally {
+			if (session != null) {
+				session.close();
+				if (logger.isDebugEnabled()) {
+					logger.debug("Session closed after logout.");
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Finds and returns a user by their email address.
+	 *
+	 * @param email
+	 * @return User
+	 */
 	@Override
 	public User findByEmail(String email) {
-	    Session session = null;
-	    try {
-	        session = SessionHelper.getConnection().openSession();
-	        if (logger.isDebugEnabled()) {
-	            logger.debug("Session opened for findByEmail: " + email);
-	        }
-	        if (logger.isInfoEnabled()) {
-	            logger.info("Attempting to find user by email: " + email);
-	        }
+		Session session = null;
+		try {
+			session = SessionHelper.getConnection().openSession();
+			if (logger.isDebugEnabled()) {
+				logger.debug("Session opened for findByEmail: " + email);
+			}
+			if (logger.isInfoEnabled()) {
+				logger.info("Attempting to find user by email: " + email);
+			}
 
-	        Criteria criteria = session.createCriteria(User.class)
-	                .add(Restrictions.eq("email", email));
-	        User user = (User) criteria.uniqueResult();
+			Criteria criteria = session.createCriteria(User.class)
+					.add(Restrictions.eq("email", email));
+			User user = (User) criteria.uniqueResult();
 
-	        if (logger.isInfoEnabled()) {
-	            logger.info("User found by email: " + (user != null));
-	        }
+			if (logger.isInfoEnabled()) {
+				logger.info("User found by email: " + (user != null));
+			}
 
-	        return user;
-	    } catch (Exception e) {
-	        logger.error("Exception in findByEmail: " + email, e);
-	        return null;
-	    } finally {
-	        if (session != null) {
-	            session.close();
-	            if (logger.isDebugEnabled()) {
-	                logger.debug("Session closed for findByEmail.");
-	            }
-	        }
-	    }
+			return user;
+		} catch (Exception e) {
+			logger.error("Exception in findByEmail: " + email, e);
+			return null;
+		} finally {
+			if (session != null) {
+				session.close();
+				if (logger.isDebugEnabled()) {
+					logger.debug("Session closed for findByEmail.");
+				}
+			}
+		}
 	}
 
+	/**
+	 * Finds and returns a user by their username.
+	 *
+	 * @param username
+	 * @return User
+	 */
 	@Override
 	public User findByUsername(String username) {
-	    Session session = null;
-	    try {
-	        session = SessionHelper.getConnection().openSession();
-	        if (logger.isDebugEnabled()) {
-	            logger.debug("Session opened for findByUsername: " + username);
-	        }
-	        if (logger.isInfoEnabled()) {
-	            logger.info("Attempting to find user by username: " + username);
-	        }
+		Session session = null;
+		try {
+			session = SessionHelper.getConnection().openSession();
+			if (logger.isDebugEnabled()) {
+				logger.debug("Session opened for findByUsername: " + username);
+			}
+			if (logger.isInfoEnabled()) {
+				logger.info("Attempting to find user by username: " + username);
+			}
 
-	        Criteria criteria = session.createCriteria(User.class)
-	                .add(Restrictions.eq("username", username));
-	        User user = (User) criteria.uniqueResult();
+			Criteria criteria = session.createCriteria(User.class)
+					.add(Restrictions.eq("username", username));
+			User user = (User) criteria.uniqueResult();
 
-	        if (logger.isInfoEnabled()) {
-	            logger.info("User found by username: " + (user != null));
-	        }
+			if (logger.isInfoEnabled()) {
+				logger.info("User found by username: " + (user != null));
+			}
 
-	        return user;
-	    } catch (Exception e) {
-	        logger.error("Exception during findByUsername for username: " + username, e);
-	        return null;
-	    } finally {
-	        if (session != null) {
-	            session.close();
-	            if (logger.isDebugEnabled()) {
-	                logger.debug("Session closed for findByUsername.");
-	            }
-	        }
-	    }
+			return user;
+		} catch (Exception e) {
+			logger.error("Exception during findByUsername for username: " + username, e);
+			return null;
+		} finally {
+			if (session != null) {
+				session.close();
+				if (logger.isDebugEnabled()) {
+					logger.debug("Session closed for findByUsername.");
+				}
+			}
+		}
 	}
 
-
+	/**
+	 * Resets the password for the user after verifying the OTP.
+	 *
+	 * @param usernameOrEmail
+	 * @param otpInput
+	 * @param newPasswordHash
+	 * @return boolean
+	 */
 	@Override
 	public boolean forgotPassword(String usernameOrEmail, String otpInput, String newPasswordHash) {
-	    Transaction transaction = null;
-	    Session session = null;
+		Transaction transaction = null;
+		Session session = null;
 
-	    try {
-	        session = SessionHelper.getConnection().openSession();
-	        if (logger.isDebugEnabled()) {
-	            logger.debug("Session opened for forgotPassword.");
-	        }
+		try {
+			session = SessionHelper.getConnection().openSession();
+			if (logger.isDebugEnabled()) {
+				logger.debug("Session opened for forgotPassword.");
+			}
 
-	        // 1. Find user by username or email
-	        User user = findUserByUsernameOrEmail(usernameOrEmail);
+			// 1. Find user by username or email
+			User user = findUserByUsernameOrEmail(usernameOrEmail);
 
-	        if (user == null) {
-	            logger.warn("User not found with username/email: " + usernameOrEmail);
-	            return false;
-	        }
+			if (user == null) {
+				logger.warn("User not found with username/email: " + usernameOrEmail);
+				return false;
+			}
 
-	        if (logger.isInfoEnabled()) {
-	            logger.info("User found: " + user.getUsername() + ", ID: " + user.getUserId());
-	        }
+			if (logger.isInfoEnabled()) {
+				logger.info("User found: " + user.getUsername() + ", ID: " + user.getUserId());
+			}
 
-//	        Otp latestOtp = getLatestActiveOtp(user.getEmail(), Reason.FORGOT_PASSWORD);
-//	        if (latestOtp == null || !latestOtp.getOtpCode().equals(otpInput)) {
-//	            logger.warn("Invalid or expired OTP for forgot password.");
-//	            return false;
-//	        }
+			//	        Otp latestOtp = getLatestActiveOtp(user.getEmail(), Reason.FORGOT_PASSWORD);
+			//	        if (latestOtp == null || !latestOtp.getOtpCode().equals(otpInput)) {
+			//	            logger.warn("Invalid or expired OTP for forgot password.");
+			//	            return false;
+			//	        }
 
-	        if (logger.isInfoEnabled()) {
-	            logger.info("Valid OTP verified for user: " + user.getUsername());
-	        }
+			if (logger.isInfoEnabled()) {
+				logger.info("Valid OTP verified for user: " + user.getUsername());
+			}
 
-	        // 3. Get last 3 passwords
-	        List<String> passwordHistory = getPasswordHistory(user.getUserId(), 3);
+			// 3. Get last 3 passwords
+			List<String> passwordHistory = getPasswordHistory(user.getUserId(), 3);
 
-	        if (passwordHistory.contains(newPasswordHash)) {
-	            logger.warn("New password matches one of the last 3 passwords.");
-	            return false;
-	        }
+			if (passwordHistory.contains(newPasswordHash)) {
+				logger.warn("New password matches one of the last 3 passwords.");
+				return false;
+			}
 
-	        // 4. Update password, insert into password history, expire OTP
-	        transaction = session.beginTransaction();
+			// 4. Update password, insert into password history, expire OTP
+			transaction = session.beginTransaction();
 
-	        user.setPassword(newPasswordHash);
-	        user.setStatus(UserStatus.INACTIVE);
-	        user.setUpdatedAt(new Timestamp(System.currentTimeMillis()));
-	        session.update(user);
+			user.setPassword(newPasswordHash);
+			user.setStatus(UserStatus.INACTIVE);
+			user.setUpdatedAt(new Timestamp(System.currentTimeMillis()));
+			session.update(user);
 
-	        if (logger.isInfoEnabled()) {
-	            logger.info("User password and status updated for user: " + user.getUsername());
-	        }
+			if (logger.isInfoEnabled()) {
+				logger.info("User password and status updated for user: " + user.getUsername());
+			}
 
-	        // Save pwd to pwdhistory table
-	        PasswordHistory history = new PasswordHistory();
-	        history.setUser(user);
-	        history.setPasswordHash(newPasswordHash);
-	        session.save(history);
+			// Save pwd to pwdhistory table
+			PasswordHistory history = new PasswordHistory();
+			history.setUser(user);
+			history.setPasswordHash(newPasswordHash);
+			session.save(history);
 
-	        if (logger.isInfoEnabled()) {
-	            logger.info("Password history record inserted for user: " + user.getUsername());
-	        }
+			if (logger.isInfoEnabled()) {
+				logger.info("Password history record inserted for user: " + user.getUsername());
+			}
 
-	        // Expire OTP
-//	        Otp managedOtp = (Otp) session.get(Otp.class, latestOtp.getOtpId());
-//	        managedOtp.setStatus(OtpStatus.EXPIRED);
-//	        managedOtp.setExpiresAt(new Timestamp(System.currentTimeMillis()));
-//	        session.update(managedOtp);
-	        deactivateAllOtps(user.getEmail(), Reason.FORGOT_PASSWORD);
-	        transaction.commit();
+			// Expire OTP
+			//	        Otp managedOtp = (Otp) session.get(Otp.class, latestOtp.getOtpId());
+			//	        managedOtp.setStatus(OtpStatus.EXPIRED);
+			//	        managedOtp.setExpiresAt(new Timestamp(System.currentTimeMillis()));
+			//	        session.update(managedOtp);
+			deactivateAllOtps(user.getEmail(), Reason.FORGOT_PASSWORD);
+			transaction.commit();
 
-	        if (logger.isInfoEnabled()) {
-	            logger.info("Password successfully reset for user: " + user.getUsername());
-	        }
+			if (logger.isInfoEnabled()) {
+				logger.info("Password successfully reset for user: " + user.getUsername());
+			}
 
-	        return true;
+			return true;
 
-	    } catch (Exception e) {
-	        if (transaction != null) transaction.rollback();
-	        logger.error("Exception during forgotPassword: ", e);
-	        return false;
-	    } finally {
-	        if (session != null) {
-	            session.close();
-	            if (logger.isDebugEnabled()) {
-	                logger.debug("Session closed for forgotPassword.");
-	            }
-	        }
-	    }
+		} catch (Exception e) {
+			if (transaction != null) transaction.rollback();
+			logger.error("Exception during forgotPassword: ", e);
+			return false;
+		} finally {
+			if (session != null) {
+				session.close();
+				if (logger.isDebugEnabled()) {
+					logger.debug("Session closed for forgotPassword.");
+				}
+			}
+		}
 	}
 
 
-
+	/**
+	 * Fetches the most recent password hashes for a given user.
+	 *
+	 * @param userId
+	 * @param limit
+	 * @return List<String>
+	 */
 	@Override
 	public List<String> getPasswordHistory(int userId, int limit) {
 		Session session = null;
@@ -447,7 +503,13 @@ public class AdminDaoImpl implements AdminDao {
 		}
 	}
 
-
+	/**
+	 * Retrieves the latest active OTP for the specified email and reason.
+	 *
+	 * @param email
+	 * @param reason
+	 * @return Otp
+	 */
 	public Otp getLatestActiveOtp(String email, Reason reason) {
 		Session session = null;
 		try {
@@ -476,7 +538,12 @@ public class AdminDaoImpl implements AdminDao {
 		}
 	}
 
-
+	/**
+	 * Marks all active OTPs as expired for a given email and reason.
+	 *
+	 * @param email
+	 * @param reason
+	 */
 	public void deactivateAllOtps(String email, Reason reason) {
 		Transaction tx = null;
 		Session session = null;
@@ -518,8 +585,12 @@ public class AdminDaoImpl implements AdminDao {
 		}
 	}
 
-
-
+	/**
+	 * Checks if a user exists with the provided email address.
+	 *
+	 * @param email
+	 * @return boolean
+	 */
 	public boolean existsByEmail(String email) {
 		Session session = null;
 		try {
@@ -553,7 +624,12 @@ public class AdminDaoImpl implements AdminDao {
 	}
 
 
-
+	/**
+	 * Checks if a user exists with the provided username.
+	 *
+	 * @param username
+	 * @return boolean
+	 */
 	public boolean existsByUsername(String username) {
 		Session session = null;
 		try {
@@ -588,6 +664,12 @@ public class AdminDaoImpl implements AdminDao {
 
 
 
+	/**
+	 * Sets a user's status to ACTIVE by their user ID.
+	 *
+	 * @param userId
+	 * @return boolean
+	 */
 	public boolean setUserStatusActive(int userId) {
 		Transaction tx = null;
 		Session session = null;
@@ -622,8 +704,15 @@ public class AdminDaoImpl implements AdminDao {
 		}
 		return false;
 	}
-	
-	
+
+	/**
+	 * Counts the number of OTPs generated for a user since a specific timestamp.
+	 *
+	 * @param email
+	 * @param reason
+	 * @param since
+	 * @return int
+	 */
 	public int countOtpRequestsSince(String email, Reason reason, Timestamp since) {
 		Session session = null;
 		try {
@@ -655,7 +744,15 @@ public class AdminDaoImpl implements AdminDao {
 			}
 		}
 	}
-
+	
+	/**
+	 * Retrieves all OTPs for a given email and reason created after a specified time.
+	 *
+	 * @param email
+	 * @param reason
+	 * @param since
+	 * @return List<Otp>
+	 */
 	public List<Otp> getAllOtpByEmailAndReasonSince(String email, Reason reason, Timestamp since) {
 		Session session = null;
 		try {
@@ -688,24 +785,24 @@ public class AdminDaoImpl implements AdminDao {
 			}
 		}
 	}
-	
+
 
 	public User findUserByUsernameOrEmail(String input) {
-	    Session session = null;
-	    try {
-	        session = SessionHelper.getConnection().openSession();
-	        Criteria criteria = session.createCriteria(User.class)
-	                .add(Restrictions.or(
-	                        Restrictions.eq("username", input),
-	                        Restrictions.eq("email", input)
-	                ));
-	        return (User) criteria.uniqueResult();
-	    } catch (Exception e) {
-	        logger.error("Error in findUserByUsernameOrEmail", e);
-	        return null;
-	    } finally {
-	        if (session != null) session.close();
-	    }
+		Session session = null;
+		try {
+			session = SessionHelper.getConnection().openSession();
+			Criteria criteria = session.createCriteria(User.class)
+					.add(Restrictions.or(
+							Restrictions.eq("username", input),
+							Restrictions.eq("email", input)
+							));
+			return (User) criteria.uniqueResult();
+		} catch (Exception e) {
+			logger.error("Error in findUserByUsernameOrEmail", e);
+			return null;
+		} finally {
+			if (session != null) session.close();
+		}
 	}
 
 

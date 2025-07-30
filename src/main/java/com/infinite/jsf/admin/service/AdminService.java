@@ -1,3 +1,18 @@
+/*
+ * -----------------------------------------------------------------------------
+ * Copyright © 2025 Infinite Computer Solution. All rights reserved.
+ * -----------------------------------------------------------------------------
+ * 
+ * @Author  : Sourav Kumar Das
+ * @Purpose : This class contains service-level business logic for managing 
+ *            user registration, login/logout, OTP verification, password reset, 
+ *            and user verification workflows. It interacts with AdminDaoImpl 
+ *            for persistence and enforces business rules like resend limits, 
+ *            OTP deactivation, and password history checks.
+ * 
+ * -----------------------------------------------------------------------------
+ */
+
 package com.infinite.jsf.admin.service;
 
 import java.sql.Timestamp;
@@ -17,27 +32,29 @@ import com.infinite.jsf.util.EncryptPassword;
 import com.infinite.jsf.util.MailSend;
 import com.infinite.jsf.util.Messages;
 
-/*
- * -----------------------------------------------------------------------------
- * Copyright © 2025 Infinite Computer Solution. All rights reserved.
- * -----------------------------------------------------------------------------
- * 
- * @Author  : Sourav Kumar Das
- * @Purpose : This class contains service-level business logic for managing 
- *            user registration, login/logout, OTP verification, password reset, 
- *            and user verification workflows. It interacts with AdminDaoImpl 
- *            for persistence and enforces business rules like resend limits, 
- *            OTP deactivation, and password history checks.
- * 
- * -----------------------------------------------------------------------------
- */
 public class AdminService {
 
+	/** 
+	 * Logger instance for logging important info, warnings, and errors 
+	 * during service operations.
+	 */
 	private static final Logger logger = Logger.getLogger(AdminService.class);
 
+	/**
+	 * DAO instance used for accessing and manipulating admin-related 
+	 * database records.
+	 */
 	private AdminDaoImpl dao = new AdminDaoImpl();
 
-
+	/**
+	 * Checks whether the user is allowed to resend OTP based on two constraints:
+	 * 1. At least 30 seconds must have passed since the last active OTP was generated.
+	 * 2. The user must not have requested OTP more than 5 times in the last 30 minutes.
+	 *
+	 * @param email 
+	 * @param reason 
+	 * @return boolean 
+	 */
 	public boolean canResendOtp(String email, Reason reason) {
 		Timestamp now = new Timestamp(System.currentTimeMillis());
 
@@ -45,23 +62,41 @@ public class AdminService {
 		if (lastOtp != null) {
 			long secondsElapsed = (now.getTime() - lastOtp.getCreatedAt().getTime()) / 1000;
 			if (secondsElapsed < 30) {
-				logger.info("Resend blocked: last OTP sent " + secondsElapsed + "s ago to " + email); // ✅ Added log
+				if(logger.isInfoEnabled()) {
+					logger.info("Resend blocked: last OTP sent " + secondsElapsed + "s ago to " + email); 
+				}
 				return false;
 			}
 		}
 
 		Timestamp halfHourAgo = new Timestamp(now.getTime() - (30 * 60 * 1000));
 		int resendCount = dao.countOtpRequestsSince(email, reason, halfHourAgo);
-		logger.info("OTP resend count in last 30 min for " + email + ": " + resendCount); // ✅ Added log
+		if(logger.isInfoEnabled()) {
+			logger.info("OTP resend count in last 30 min for " + email + ": " + resendCount); 
+		}
 		return resendCount < 5;
 	}
 
-	// ✅ Send OTP for Signup
+
+	/**
+	 * Sends a verification OTP to the provided email address during user signup.
+	 * This method performs the following checks and actions:
+	 * 
+	 * 1. Validates that the given email and username are not already registered.
+	 * 2. Ensures no more than 5 OTPs have been sent to the user for signup in the last 30 minutes.
+	 * 3. Ensures at least 30 seconds have passed since the last active OTP was sent.
+	 * 4. Generates and sends a 6-digit OTP via email.
+	 * 5. Stores the OTP in the database with expiration and active status.
+	 *
+	 * @param email 
+	 * @param username 
+	 * @return Map<String, String> 
+	 */
 	public Map<String, String> sendEmailOtp(String email, String username) {
 		Map<String, String> errors = new HashMap<>();
-
-		logger.info("Checking if user/email already exists before sending OTP.");
-
+		if(logger.isInfoEnabled()) {
+			logger.info("Checking if user/email already exists before sending OTP.");
+		}
 		// Check if user or email already exists
 		if (dao.existsByEmail(email)) {
 			errors.put("email", Messages.EMAIL_ALREADY_REGISTERED);
@@ -101,7 +136,9 @@ public class AdminService {
 			return errors;
 		}
 
-		logger.info("Generating and sending OTP to: " + email);
+		if(logger.isInfoEnabled()) {
+			logger.info("Generating and sending OTP to: " + email);
+		}
 		String otpCode = String.format("%06d", new Random().nextInt(999999));
 
 
@@ -135,10 +172,20 @@ public class AdminService {
 		return errors;
 	}
 
+	/**
+	 * Validates the user input fields including first name, last name, username,
+	 * email, and password. 
+	 *
+	 * @param user
+	 * @return Map 
+	 */
 	public Map<String, String> validateUserInputFields(User user) {
 		Map<String, String> errors = new HashMap<>();
-
+		if(logger.isInfoEnabled()) {
+			logger.info("Starting validation for user input fields.");
+		}
 		if (user == null) {
+			logger.warn("User object is null.");
 			errors.put("general", Messages.USER_INPUT_MISSING);
 			return errors;
 		}
@@ -188,12 +235,27 @@ public class AdminService {
 		else if (!user.getPassword().matches("^(?=.*[A-Za-z])(?=.*\\d)(?=.*[@$!%*?&])[A-Za-z\\d@$!%*?&]{12,}$")) 
 			errors.put("password", Messages.PASSWORD_INVALID);
 
-
+		if(logger.isInfoEnabled()) {
+	    logger.info("Completed validation for user: " + user.getUsername());
+		}
 		return errors;
 	}
 
 
-	// ✅ Send OTP for Forgot Password
+	/**
+	 * Sends a password reset OTP to the user's registered email.
+	 * 
+	 * 1. Verifies whether the input is an email or username and checks its existence.
+	 * 2. Resolves the user's email from the username if necessary.
+	 * 3. Enforces a rate limit of 5 OTPs in 30 minutes.
+	 * 4. Applies a cooldown period of 30 seconds between OTP requests.
+	 * 5. Generates a 6-digit OTP valid for 5 minutes.
+	 * 6. Sends the OTP to the user's email.
+	 * 7. Saves the OTP to the database.
+	 * 
+	 * @param emailOrUsername 
+	 * @return Map<String, String>
+	 */
 	public Map<String, String> sendForgotPasswordOtp(String emailOrUsername) {
 		Map<String, String> errors = new HashMap<>();
 
@@ -248,7 +310,9 @@ public class AdminService {
 		}
 
 		// ✅ Step 4: Generate OTP
+		if(logger.isInfoEnabled()) {
 		logger.info("Generating Forgot Password OTP for: " + email);
+		}
 		String otpCode = String.format("%06d", new Random().nextInt(999999));
 
 		Calendar cal = Calendar.getInstance();
@@ -283,9 +347,22 @@ public class AdminService {
 	}
 
 
+	/**
+	 * Registers a new user using the provided user details and OTP.
+	 * 
+	 * 1. Encrypts the user's password before storing.
+	 * 2. Sets the user status to INACTIVE until OTP verification is complete.
+	 * 3. Attempts user registration through the DAO using the OTP.
+	 * 
+	 * @param user 
+	 * @param otp 
+	 * @return boolean
+	 */
 	public boolean registerUser(User user, String otp) {
+		if(logger.isInfoEnabled()) {
 		logger.info("Registering user: " + (user != null ? user.getEmail() : "null"));
-
+		}
+		
 		user.setPassword(EncryptPassword.getCode(user.getPassword()));
 		user.setStatus(UserStatus.INACTIVE);
 		// ✅ Attempt sign-up
@@ -297,70 +374,102 @@ public class AdminService {
 		return success;
 	}
 
-	// ✅ Login
+	/**
+	 * Authenticates a user based on the provided username/email and password.
+	 * 
+	 * 
+	 * @param usernameOrEmail 
+	 * @param plainPassword 
+	 * @return Map<String, String>
+	 */
 	public Map<String, String> login(String usernameOrEmail, String plainPassword) {
-	    Map<String, String> result = new HashMap<>();
+		Map<String, String> result = new HashMap<>();
 
-	    boolean hasError = false;
+		boolean hasError = false;
 
-	    // Check for blank username/email
-	    if (usernameOrEmail == null || usernameOrEmail.trim().isEmpty()) {
-	    	result.put("username", Messages.LOGIN_USERNAME_REQUIRED);
-	        hasError = true;
-	    }
+		// Check for blank username/email
+		if (usernameOrEmail == null || usernameOrEmail.trim().isEmpty()) {
+			result.put("username", Messages.LOGIN_USERNAME_REQUIRED);
+			hasError = true;
+		}
 
-	    // Check for blank password
-	    if (plainPassword == null || plainPassword.trim().isEmpty()) {
-	    	result.put("password", Messages.LOGIN_PASSWORD_REQUIRED);
-	        hasError = true;
-	    }
+		// Check for blank password
+		if (plainPassword == null || plainPassword.trim().isEmpty()) {
+			result.put("password", Messages.LOGIN_PASSWORD_REQUIRED);
+			hasError = true;
+		}
 
-	    // If either field is missing, return early
-	    if (hasError) {
-	        return result;
-	    }
+		// If either field is missing, return early
+		if (hasError) {
+			return result;
+		}
 
-	    User user = usernameOrEmail.contains("@")
-	            ? findByEmail(usernameOrEmail)
-	            : findByUsername(usernameOrEmail);
+		User user = usernameOrEmail.contains("@")
+				? findByEmail(usernameOrEmail)
+						: findByUsername(usernameOrEmail);
 
-	    if (user == null) {
-	    	result.put("username", Messages.USER_NOT_EXIST);
-	        return result;
-	    }
+		if (user == null) {
+			result.put("username", Messages.USER_NOT_EXIST);
+			return result;
+		}
 
-	    String encryptedPassword = EncryptPassword.getCode(plainPassword);
-	    if (!user.getPassword().equals(encryptedPassword)) {
-	    	result.put("password", Messages.LOGIN_PASSWORD_INCORRECT);
-	        return result;
-	    }
+		String encryptedPassword = EncryptPassword.getCode(plainPassword);
+		if (!user.getPassword().equals(encryptedPassword)) {
+			result.put("password", Messages.LOGIN_PASSWORD_INCORRECT);
+			return result;
+		}
 
-	 // Update status to ACTIVE
-	 		if (dao.setUserStatusActive(user.getUserId())) {
-	 			result.put("success", Messages.LOGIN_SUCCESS);
-	 			result.put("userId", String.valueOf(user.getUserId()));
-	 		} else {
-	 			result.put("error", Messages.LOGIN_INTERNAL_ERROR);
-	 		}
+		// Update status to ACTIVE
+		if (dao.setUserStatusActive(user.getUserId())) {
+			result.put("success", Messages.LOGIN_SUCCESS);
+			result.put("userId", String.valueOf(user.getUserId()));
+		} else {
+			result.put("error", Messages.LOGIN_INTERNAL_ERROR);
+		}
 
-	    result.put("success", "Login successful.");
-	    return result;
+		result.put("success", "Login successful.");
+		return result;
 	}
 
-
+	/**
+	 * Retrieves a user based on the provided username by delegating to the DAO layer.
+	 *
+	 * @param username 
+	 * @return User
+	 */
 	public User findByUsername(String username) {
 		return dao.findByUsername(username);
 	}
 
+	/**
+	 * Retrieves a user based on the provided email by delegating to the DAO layer.
+	 *
+	 * @param email 
+	 * @return User
+	 */
 	public User findByEmail(String email) {
 		return dao.findByEmail(email);
 	}
-	// ✅ Logout
+
+	/**
+	 * Logs out the user by updating their status in the database.
+	 *
+	 * @param userId 
+	 * @return boolean
+	 */
 	public boolean logout(int userId) {
 		return dao.logout(userId);
 	}
 
-	// ✅ Forgot Password (with OTP)
+	/**
+	 * Handles the forgot password process by validating input fields, checking for reused passwords,
+	 * and updating the user's password if the OTP is valid and all conditions are met.
+	 *
+	 * @param usernameOrEmail 
+	 * @param otpInput 
+	 * @param newPassword 
+	 * @return Map<String, String>
+	 */
 	public Map<String, String> forgotPassword(String usernameOrEmail, String otpInput, String newPassword) {
 		Map<String, String> map = new HashMap<>();
 
@@ -391,31 +500,51 @@ public class AdminService {
 		}
 
 		boolean resetDone = dao.forgotPassword(usernameOrEmail.trim(), otpInput.trim(), newPasswordHash);
-		
+
 		if (resetDone) {
-	        map.put("success", Messages.PASSWORD_RESET_SUCESS); // Or use a constant if you have one
-	    } else {
-	        map.put("failure", Messages.INTERNAL_ERROR); // Fallback message
-	    }
-		
+			map.put("success", Messages.PASSWORD_RESET_SUCESS); // Or use a constant if you have one
+		} else {
+			map.put("failure", Messages.INTERNAL_ERROR); // Fallback message
+		}
+
 		return map;
 	}
 
-	// ✅ Get email from username
+	/**
+	 * Retrieves the email address associated with the given username.
+	 *
+	 * @param username 
+	 * @return String
+	 */
 	public String getEmailByUsername(String username) {
 		if (username == null || username.trim().isEmpty()) return null;
 		User user = dao.findByUsername(username.trim());
 		return user != null ? user.getEmail() : null;
 	}
 
-	// ✅ Get password history
+	/**
+	 * Retrieves the most recent passwords from the user's password history.
+	 *
+	 * @param userId 
+	 * @param limit 
+	 * @return List<String>
+	 */
 	public List<String> getPasswordHistory(int userId,int limit) {
 		return dao.getPasswordHistory(userId, 3);
 	}
 
-	// ✅ Verify OTP for Forgot Password (🔴 Previously Missing)
+	/**
+	 * Verifies the OTP entered by the user during the Forgot Password process.
+	 * If a username is provided instead of an email, it resolves the email internally.
+	 *
+	 * @param usernameOrEmail 
+	 * @param otpCode 
+	 * @return boolean
+	 */
 	public boolean verifyForgotPasswordOtp(String usernameOrEmail, String otpCode) {
-		logger.info("Verifying OTP for forgot password for: " + usernameOrEmail);
+		if(logger.isInfoEnabled()) {
+			logger.info("Verifying OTP for forgot password for: " + usernameOrEmail);
+		}
 
 		if (usernameOrEmail == null || otpCode == null || !otpCode.matches("^\\d{6}$")) {
 			logger.warn("Invalid input for OTP verification.");
@@ -437,8 +566,9 @@ public class AdminService {
 			Otp otp = dao.getLatestActiveOtp(email, Reason.FORGOT_PASSWORD);
 
 			if (otp != null && otp.getOtpCode().equals(otpCode)) {
-				logger.info("Valid OTP found for forgot password.");
-
+				if(logger.isInfoEnabled()) {
+					logger.info("Valid OTP found for forgot password.");
+				}
 				// ✅ Mark all old OTPs inactive
 
 				return true;
