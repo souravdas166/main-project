@@ -42,10 +42,10 @@ public class UserBean implements UserBeanRemote {
 	 */
 	@Override
 	public String SignUp(User user) {
-		String sql = "INSERT INTO User (first_name, last_name, user_name, password, email, status) " +
-				"VALUES (?, ?, ?, ?, ?, ?)";
+		String sql = "INSERT INTO Admin_User (first_name, last_name, user_name, password, email) " +
+				"VALUES (?, ?, ?, ?, ?)";
 
-		String passwordHistorySql = "INSERT INTO password_history (user_id, password_hash) " +
+		String passwordHistorySql = "INSERT INTO Admin_Password_History (user_id, password_hash) " +
 				"VALUES (?, ?)";
 
 		try (Connection connection = ConnectionHelper.getConnection();
@@ -57,8 +57,7 @@ public class UserBean implements UserBeanRemote {
 			pstm.setString(3, user.getUsername());
 			pstm.setString(4, user.getPassword());
 			pstm.setString(5, user.getEmail());
-			pstm.setString(6, user.getStatus().toString());
-
+			
 
 			int rows = pstm.executeUpdate();
 
